@@ -1,0 +1,1308 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Marginalia — Read Together</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500&family=Lora:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Source+Sans+3:wght@300;400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<style>
+  :root {
+    --parchment: #f5efe6;
+    --parchment-dark: #ebe3d5;
+    --ink: #2c1810;
+    --ink-light: #5c4033;
+    --ink-muted: #8b7355;
+    --accent-warm: #c97b3d;
+    --accent-green: #7a9e7e;
+    --accent-plum: #8b6f8e;
+    --cream: #faf8f3;
+    --shadow: rgba(44, 24, 16, 0.08);
+    --shadow-deep: rgba(44, 24, 16, 0.15);
+    --highlight-gold: rgba(201, 123, 61, 0.15);
+    --border: #d4c5b0;
+    --border-light: #e8dece;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: var(--parchment);
+    color: var(--ink);
+    font-family: 'Source Sans 3', sans-serif;
+    min-height: 100vh;
+  }
+  .app {
+    min-height: 100vh;
+    background:
+      radial-gradient(ellipse at 20% 0%, rgba(201,123,61,0.04) 0%, transparent 50%),
+      radial-gradient(ellipse at 80% 100%, rgba(122,158,126,0.04) 0%, transparent 50%),
+      var(--parchment);
+  }
+
+  /* NAV */
+  .nav {
+    position: sticky; top: 0; z-index: 100;
+    background: rgba(245, 239, 230, 0.92);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border-light);
+    padding: 0 2rem;
+  }
+  .nav-inner {
+    max-width: 1100px; margin: 0 auto;
+    display: flex; align-items: center; justify-content: space-between; height: 60px;
+  }
+  .nav-logo {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 1.5rem; font-weight: 600; color: var(--ink);
+    cursor: pointer; display: flex; align-items: center; gap: 0.5rem;
+    letter-spacing: -0.02em;
+  }
+  .nav-breadcrumb {
+    font-family: 'Source Sans 3', sans-serif;
+    font-size: 0.85rem; color: var(--ink-muted);
+    display: flex; align-items: center; gap: 0.4rem;
+  }
+  .nav-breadcrumb .sep { opacity: 0.4; }
+  .nav-breadcrumb a { color: var(--ink-muted); text-decoration: none; cursor: pointer; }
+  .nav-breadcrumb a:hover { color: var(--accent-warm); }
+  .nav-breadcrumb .current { color: var(--ink-light); font-weight: 500; }
+
+  /* HOME */
+  .home { max-width: 900px; margin: 0 auto; padding: 3rem 2rem 4rem; }
+  .home-hero { text-align: center; margin-bottom: 3.5rem; padding: 2.5rem 0; }
+  .home-icon { font-size: 2.5rem; margin-bottom: 1rem; display: block; }
+  .home-hero h1 {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 3rem; font-weight: 600; color: var(--ink);
+    margin-bottom: 0.75rem; letter-spacing: -0.03em; line-height: 1.15;
+  }
+  .home-hero p {
+    font-family: 'Lora', serif; font-size: 1.1rem; color: var(--ink-muted);
+    max-width: 520px; margin: 0 auto; line-height: 1.7; font-style: italic;
+  }
+  .books-grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 1.5rem;
+  }
+  .book-card {
+    background: var(--cream); border: 1px solid var(--border-light);
+    border-radius: 12px; padding: 2rem 1.5rem; cursor: pointer;
+    transition: all 0.3s ease; position: relative; overflow: hidden;
+  }
+  .book-card::before {
+    content: ''; position: absolute; top: 0; left: 0;
+    width: 4px; height: 100%; background: var(--accent-warm);
+    opacity: 0; transition: opacity 0.3s ease;
+  }
+  .book-card:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 8px 30px var(--shadow); border-color: var(--border);
+  }
+  .book-card:hover::before { opacity: 1; }
+  .book-card .cover { font-size: 2.5rem; margin-bottom: 1rem; display: block; }
+  .book-card h3 {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 1.4rem; font-weight: 600; color: var(--ink);
+    margin-bottom: 0.3rem; line-height: 1.3;
+  }
+  .book-card .author {
+    font-family: 'Lora', serif; font-size: 0.9rem;
+    color: var(--ink-muted); font-style: italic; margin-bottom: 0.75rem;
+  }
+  .book-card .meta {
+    font-size: 0.8rem; color: var(--ink-muted);
+    display: flex; align-items: center; gap: 1rem;
+  }
+  .book-card .meta .dot { opacity: 0.3; }
+  .annotation-count {
+    display: inline-flex; align-items: center; gap: 0.3rem;
+    color: var(--accent-warm); font-weight: 500;
+  }
+
+  /* READER */
+  .reader-layout {
+    max-width: 1200px; margin: 0 auto; padding: 2rem;
+    display: grid; grid-template-columns: 1fr 320px; gap: 2rem; align-items: start;
+  }
+  @media (max-width: 900px) {
+    .reader-layout { grid-template-columns: 1fr; }
+    .sidebar { display: none; }
+    .inline-annotations { display: block; }
+  }
+  @media (min-width: 901px) {
+    .inline-annotations { display: none; }
+  }
+  .reader-main {
+    background: var(--cream); border: 1px solid var(--border-light);
+    border-radius: 12px; padding: 3rem 3.5rem;
+    box-shadow: 0 2px 20px var(--shadow); position: relative;
+  }
+  @media (max-width: 600px) {
+    .reader-main { padding: 1.5rem 1.25rem; }
+  }
+  .chapter-title {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 1.8rem; font-weight: 600; color: var(--ink);
+    margin-bottom: 0.3rem; letter-spacing: -0.02em;
+  }
+  .book-title-sub {
+    font-family: 'Lora', serif; font-size: 0.95rem;
+    color: var(--ink-muted); font-style: italic;
+    margin-bottom: 2.5rem; padding-bottom: 1.5rem;
+    border-bottom: 1px solid var(--border-light);
+  }
+  .paragraph {
+    font-family: 'Lora', serif; font-size: 1.05rem; line-height: 1.85;
+    color: var(--ink-light); margin-bottom: 1.25rem;
+    padding: 0.5rem 0.75rem; border-radius: 6px;
+    cursor: pointer; transition: background 0.2s ease; position: relative;
+  }
+  .paragraph:hover { background: rgba(201, 123, 61, 0.04); }
+  .paragraph.has-annotations {
+    border-left: 3px solid var(--accent-warm);
+    padding-left: 1rem; background: var(--highlight-gold);
+  }
+  .paragraph.has-annotations:hover { background: rgba(201, 123, 61, 0.12); }
+  .paragraph.selected {
+    background: rgba(201, 123, 61, 0.1);
+    border-left: 3px solid var(--accent-warm); padding-left: 1rem;
+  }
+  .ann-indicator {
+    position: absolute; top: 0.5rem; right: 0.5rem;
+    font-size: 0.7rem; color: var(--accent-warm); font-weight: 600;
+    font-family: 'Source Sans 3', sans-serif;
+    background: rgba(201, 123, 61, 0.1);
+    padding: 0.15rem 0.5rem; border-radius: 10px;
+  }
+
+  /* INLINE ANNOTATIONS (mobile/tablet) */
+  .inline-annotations {
+    margin: 0.5rem 0 1.25rem; padding: 1rem;
+    background: var(--parchment); border: 1px solid var(--border-light);
+    border-radius: 10px; border-left: 3px solid var(--accent-warm);
+    animation: slideIn 0.3s ease;
+  }
+  .inline-annotations .sidebar-title { font-size: 1.05rem; margin-bottom: 0.75rem; }
+
+  /* SIDEBAR */
+  .sidebar { position: sticky; top: 80px; }
+  .sidebar-panel {
+    background: var(--cream); border: 1px solid var(--border-light);
+    border-radius: 12px; padding: 1.5rem;
+    box-shadow: 0 2px 20px var(--shadow);
+  }
+  .sidebar-title {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 1.2rem; font-weight: 600; color: var(--ink);
+    margin-bottom: 1rem; display: flex; align-items: center; gap: 0.5rem;
+  }
+  .annotation-card {
+    background: var(--parchment); border: 1px solid var(--border-light);
+    border-radius: 8px; padding: 1rem; margin-bottom: 0.75rem;
+    transition: all 0.2s ease; animation: slideIn 0.3s ease;
+  }
+  @keyframes slideIn {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .annotation-card:hover {
+    border-color: var(--border); box-shadow: 0 2px 8px var(--shadow);
+  }
+  .ann-header {
+    display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.5rem;
+  }
+  .ann-avatar {
+    width: 26px; height: 26px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 0.7rem; font-weight: 600; color: white; flex-shrink: 0;
+  }
+  .ann-user { font-weight: 600; font-size: 0.85rem; color: var(--ink); }
+  .ann-time { font-size: 0.75rem; color: var(--ink-muted); margin-left: auto; }
+  .ann-text {
+    font-family: 'Lora', serif; font-size: 0.88rem;
+    line-height: 1.65; color: var(--ink-light);
+  }
+
+  /* ADD ANNOTATION */
+  .add-annotation {
+    margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--border-light);
+  }
+  .add-annotation label {
+    font-size: 0.85rem; font-weight: 500; color: var(--ink-muted);
+    display: block; margin-bottom: 0.5rem;
+  }
+  .username-row { display: flex; gap: 0.5rem; margin-bottom: 0.5rem; }
+  .ann-input, .ann-textarea {
+    width: 100%; padding: 0.6rem 0.75rem;
+    border: 1px solid var(--border); border-radius: 6px;
+    font-family: 'Source Sans 3', sans-serif; font-size: 0.85rem;
+    background: white; color: var(--ink); outline: none; transition: border-color 0.2s;
+  }
+  .ann-input:focus, .ann-textarea:focus { border-color: var(--accent-warm); }
+  .ann-textarea {
+    font-family: 'Lora', serif; resize: vertical; min-height: 80px; line-height: 1.6;
+  }
+  .ann-submit {
+    margin-top: 0.5rem; width: 100%; padding: 0.6rem;
+    background: var(--accent-warm); color: white; border: none; border-radius: 6px;
+    font-family: 'Source Sans 3', sans-serif; font-size: 0.85rem;
+    font-weight: 600; cursor: pointer; transition: all 0.2s;
+  }
+  .ann-submit:hover { background: #b36a2e; }
+  .ann-submit:disabled { opacity: 0.5; cursor: not-allowed; }
+  .empty-sidebar {
+    text-align: center; padding: 2rem 1rem; color: var(--ink-muted);
+    font-family: 'Lora', serif; font-size: 0.9rem; font-style: italic; line-height: 1.6;
+  }
+  .empty-sidebar .icon { font-size: 1.5rem; margin-bottom: 0.75rem; display: block; }
+
+  .stats-bar {
+    display: flex; gap: 1.5rem; margin-top: 1rem;
+    padding: 0.75rem 1rem; background: var(--parchment);
+    border-radius: 8px; border: 1px solid var(--border-light);
+    font-size: 0.8rem; color: var(--ink-muted);
+  }
+  .stat { display: flex; align-items: center; gap: 0.3rem; }
+  .stat strong { color: var(--ink); font-weight: 600; }
+
+  .toast {
+    position: fixed; bottom: 2rem; left: 50%;
+    transform: translateX(-50%) translateY(100px);
+    background: var(--ink); color: var(--parchment);
+    padding: 0.75rem 1.5rem; border-radius: 8px; font-size: 0.9rem;
+    z-index: 999; opacity: 0; transition: all 0.4s ease; pointer-events: none;
+    font-family: 'Source Sans 3', sans-serif;
+  }
+  .toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+
+  .instruction {
+    text-align: center; padding: 1rem;
+    background: rgba(201,123,61,0.06); border-radius: 8px;
+    font-size: 0.85rem; color: var(--ink-muted);
+    margin-bottom: 1.5rem; border: 1px dashed var(--border);
+  }
+  .instruction strong { color: var(--ink-light); }
+
+  .hidden { display: none; }
+
+  /* ADD BOOK BUTTON */
+  .add-book-card {
+    background: var(--parchment); border: 2px dashed var(--border);
+    border-radius: 12px; padding: 2rem 1.5rem; cursor: pointer;
+    transition: all 0.3s ease; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; text-align: center;
+    min-height: 180px;
+  }
+  .add-book-card:hover {
+    border-color: var(--accent-warm); background: rgba(201,123,61,0.04);
+    transform: translateY(-3px);
+  }
+  .add-book-card .plus {
+    font-size: 2rem; color: var(--accent-warm); margin-bottom: 0.75rem;
+    width: 50px; height: 50px; border-radius: 50%;
+    background: rgba(201,123,61,0.1); display: flex;
+    align-items: center; justify-content: center; line-height: 1;
+  }
+  .add-book-card .label {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 1.15rem; font-weight: 600; color: var(--ink-muted);
+  }
+  .add-book-card .sublabel {
+    font-size: 0.8rem; color: var(--ink-muted); margin-top: 0.25rem;
+    font-style: italic; font-family: 'Lora', serif;
+  }
+
+  /* MODAL */
+  .modal-overlay {
+    position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(44, 24, 16, 0.5); z-index: 200;
+    display: flex; align-items: center; justify-content: center;
+    padding: 1.5rem; animation: fadeIn 0.2s ease;
+  }
+  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+  .modal {
+    background: var(--cream); border-radius: 16px;
+    padding: 2rem 2.5rem; max-width: 550px; width: 100%;
+    box-shadow: 0 20px 60px rgba(44,24,16,0.25);
+    animation: modalSlide 0.3s ease;
+    max-height: 90vh; overflow-y: auto;
+  }
+  @keyframes modalSlide {
+    from { opacity: 0; transform: translateY(20px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @media (max-width: 600px) {
+    .modal { padding: 1.5rem; }
+  }
+  .modal h2 {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 1.6rem; font-weight: 600; color: var(--ink);
+    margin-bottom: 0.3rem;
+  }
+  .modal .modal-sub {
+    font-family: 'Lora', serif; font-size: 0.9rem;
+    color: var(--ink-muted); font-style: italic; margin-bottom: 1.5rem;
+  }
+  .form-group { margin-bottom: 1rem; }
+  .form-group label {
+    font-size: 0.85rem; font-weight: 600; color: var(--ink-light);
+    display: block; margin-bottom: 0.35rem;
+  }
+  .form-group input, .form-group textarea {
+    width: 100%; padding: 0.65rem 0.85rem;
+    border: 1px solid var(--border); border-radius: 8px;
+    font-family: 'Source Sans 3', sans-serif; font-size: 0.9rem;
+    background: white; color: var(--ink); outline: none;
+    transition: border-color 0.2s;
+  }
+  .form-group input:focus, .form-group textarea:focus {
+    border-color: var(--accent-warm);
+  }
+  .form-group textarea {
+    font-family: 'Lora', serif; resize: vertical;
+    min-height: 160px; line-height: 1.7;
+  }
+  .form-group .help {
+    font-size: 0.75rem; color: var(--ink-muted); margin-top: 0.3rem;
+    font-style: italic;
+  }
+  .modal-actions {
+    display: flex; gap: 0.75rem; margin-top: 1.5rem; justify-content: flex-end;
+  }
+  .btn-cancel {
+    padding: 0.6rem 1.25rem; background: none;
+    border: 1px solid var(--border); border-radius: 8px;
+    font-family: 'Source Sans 3', sans-serif; font-size: 0.85rem;
+    color: var(--ink-muted); cursor: pointer; transition: all 0.2s;
+  }
+  .btn-cancel:hover { border-color: var(--ink-muted); color: var(--ink); }
+  .btn-add {
+    padding: 0.6rem 1.5rem; background: var(--accent-warm);
+    border: none; border-radius: 8px; color: white;
+    font-family: 'Source Sans 3', sans-serif; font-size: 0.85rem;
+    font-weight: 600; cursor: pointer; transition: all 0.2s;
+  }
+  .btn-add:hover { background: #b36a2e; }
+  .btn-add:disabled { opacity: 0.5; cursor: not-allowed; }
+  .emoji-picker {
+    display: flex; gap: 0.5rem; flex-wrap: wrap;
+  }
+  .emoji-option {
+    font-size: 1.5rem; width: 42px; height: 42px;
+    display: flex; align-items: center; justify-content: center;
+    border-radius: 8px; border: 2px solid var(--border-light);
+    cursor: pointer; transition: all 0.2s; background: white;
+  }
+  .emoji-option:hover { border-color: var(--accent-warm); background: rgba(201,123,61,0.06); }
+  .emoji-option.selected {
+    border-color: var(--accent-warm); background: rgba(201,123,61,0.12);
+    box-shadow: 0 0 0 2px rgba(201,123,61,0.2);
+  }
+
+  /* FILE UPLOAD */
+  .upload-zone {
+    border: 2px dashed var(--border); border-radius: 10px;
+    padding: 1.5rem; text-align: center; cursor: pointer;
+    transition: all 0.3s ease; background: white;
+    position: relative;
+  }
+  .upload-zone:hover, .upload-zone.dragover {
+    border-color: var(--accent-warm); background: rgba(201,123,61,0.04);
+  }
+  .upload-zone .upload-icon { font-size: 1.8rem; margin-bottom: 0.5rem; display: block; }
+  .upload-zone .upload-label {
+    font-family: 'Source Sans 3', sans-serif; font-size: 0.9rem;
+    color: var(--ink-light); font-weight: 500;
+  }
+  .upload-zone .upload-formats {
+    font-size: 0.75rem; color: var(--ink-muted); margin-top: 0.3rem;
+    font-style: italic;
+  }
+  .upload-zone input[type="file"] {
+    position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+    opacity: 0; cursor: pointer;
+  }
+  .upload-success {
+    display: flex; align-items: center; gap: 0.5rem;
+    padding: 0.6rem 0.85rem; background: rgba(122,158,126,0.12);
+    border: 1px solid var(--accent-green); border-radius: 8px;
+    font-size: 0.85rem; color: var(--accent-green); font-weight: 500;
+  }
+  .upload-success .filename {
+    color: var(--ink-light); font-weight: 400; font-style: italic;
+  }
+  .upload-clear {
+    margin-left: auto; background: none; border: none;
+    color: var(--ink-muted); cursor: pointer; font-size: 1rem;
+    padding: 0 0.25rem; line-height: 1;
+  }
+  .upload-clear:hover { color: var(--ink); }
+
+  .tab-row {
+    display: flex; gap: 0; margin-bottom: 1.25rem;
+    border-bottom: 2px solid var(--border-light);
+  }
+  .tab-btn {
+    padding: 0.6rem 1.25rem; background: none; border: none;
+    font-family: 'Source Sans 3', sans-serif; font-size: 0.88rem;
+    color: var(--ink-muted); cursor: pointer; font-weight: 500;
+    border-bottom: 2px solid transparent; margin-bottom: -2px;
+    transition: all 0.2s;
+  }
+  .tab-btn:hover { color: var(--ink-light); }
+  .tab-btn.active {
+    color: var(--accent-warm); border-bottom-color: var(--accent-warm);
+  }
+  .tab-content { display: none; }
+  .tab-content.active { display: block; }
+
+  .chapter-select-group { margin-bottom: 1rem; }
+  .chapter-select-group label {
+    font-size: 0.85rem; font-weight: 600; color: var(--ink-light);
+    display: block; margin-bottom: 0.35rem;
+  }
+  .chapter-select-group select {
+    width: 100%; padding: 0.6rem 0.85rem;
+    border: 1px solid var(--border); border-radius: 8px;
+    font-family: 'Source Sans 3', sans-serif; font-size: 0.9rem;
+    background: white; color: var(--ink); outline: none;
+    transition: border-color 0.2s; cursor: pointer;
+  }
+  .chapter-select-group select:focus { border-color: var(--accent-warm); }
+  .loading-spinner {
+    text-align: center; padding: 1rem; color: var(--ink-muted);
+    font-style: italic; font-size: 0.9rem;
+  }
+
+  /* CHAPTER NAV */
+  .chapter-nav {
+    display: flex; gap: 0.5rem; flex-wrap: wrap;
+    margin-bottom: 1.5rem; padding-bottom: 1rem;
+    border-bottom: 1px solid var(--border-light);
+  }
+  .chapter-nav-btn {
+    padding: 0.4rem 0.85rem; background: var(--parchment);
+    border: 1px solid var(--border-light); border-radius: 20px;
+    font-family: 'Source Sans 3', sans-serif; font-size: 0.8rem;
+    color: var(--ink-muted); cursor: pointer; transition: all 0.2s;
+    white-space: nowrap;
+  }
+  .chapter-nav-btn:hover { border-color: var(--accent-warm); color: var(--ink-light); }
+  .chapter-nav-btn.active {
+    background: var(--accent-warm); color: white;
+    border-color: var(--accent-warm);
+  }
+</style>
+</head>
+<body>
+
+<div class="app" id="app">
+  <!-- NAV -->
+  <nav class="nav">
+    <div class="nav-inner">
+      <div class="nav-logo" onclick="goHome()">
+        <span>📖</span> Marginalia
+      </div>
+      <div class="nav-breadcrumb" id="breadcrumb"></div>
+    </div>
+  </nav>
+
+  <!-- HOME VIEW -->
+  <div id="home-view" class="home">
+    <div class="home-hero">
+      <span class="home-icon">📚</span>
+      <h1>Read Together</h1>
+      <p>A place where readers leave their thoughts in the margins — and discover the thoughts of others.</p>
+    </div>
+    <div class="books-grid" id="books-grid"></div>
+  </div>
+
+  <!-- READER VIEW -->
+  <div id="reader-view" class="hidden">
+    <div class="reader-layout">
+      <div class="reader-main" id="reader-main"></div>
+      <div class="sidebar" id="sidebar-container">
+        <div class="sidebar-panel" id="sidebar-panel"></div>
+        <div class="stats-bar" id="stats-bar"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL -->
+  <div class="modal-overlay hidden" id="modal-overlay" onclick="closeAddBookModal(event)">
+    <div class="modal" onclick="event.stopPropagation()">
+      <h2>📖 Add a New Book</h2>
+      <p class="modal-sub">Upload an e-book file or paste text to start annotating together.</p>
+
+      <!-- TABS -->
+      <div class="tab-row">
+        <button class="tab-btn active" onclick="switchTab('upload')">📁 Upload File</button>
+        <button class="tab-btn" onclick="switchTab('paste')">📋 Paste Text</button>
+      </div>
+
+      <!-- TAB: UPLOAD -->
+      <div class="tab-content active" id="tab-upload">
+        <div class="form-group">
+          <div class="upload-zone" id="upload-zone">
+            <input type="file" id="file-input" accept=".epub,.txt,.html,.htm" onchange="handleFileUpload(this)">
+            <span class="upload-icon">📂</span>
+            <div class="upload-label">Tap to choose a file or drag it here</div>
+            <div class="upload-formats">Supports: .epub, .txt, .html</div>
+          </div>
+          <div class="upload-success hidden" id="upload-success">
+            <span>✓</span>
+            <span class="filename" id="upload-filename"></span>
+            <button class="upload-clear" onclick="clearUpload()">✕</button>
+          </div>
+        </div>
+
+        <!-- Chapter selector (appears after epub upload) -->
+        <div class="chapter-select-group hidden" id="chapter-select-group">
+          <label>Select Chapter</label>
+          <select id="chapter-select" onchange="selectUploadedChapter()"></select>
+        </div>
+
+        <div class="loading-spinner hidden" id="loading-spinner">Parsing your book...</div>
+
+        <div class="form-group">
+          <label>Title</label>
+          <input type="text" id="upload-book-title" placeholder="Auto-filled from file, or type your own">
+        </div>
+        <div class="form-group">
+          <label>Author</label>
+          <input type="text" id="upload-book-author" placeholder="Auto-filled from file, or type your own">
+        </div>
+      </div>
+
+      <!-- TAB: PASTE -->
+      <div class="tab-content" id="tab-paste">
+        <div class="form-group">
+          <label>Title</label>
+          <input type="text" id="book-title" placeholder="e.g., The Great Gatsby">
+        </div>
+        <div class="form-group">
+          <label>Author</label>
+          <input type="text" id="book-author" placeholder="e.g., F. Scott Fitzgerald">
+        </div>
+        <div class="form-group">
+          <label>Chapter Title (optional)</label>
+          <input type="text" id="book-chapter" placeholder="e.g., Chapter 1">
+        </div>
+        <div class="form-group">
+          <label>Text Content</label>
+          <textarea id="book-text" placeholder="Paste your text here. Each paragraph should be separated by a blank line."></textarea>
+          <div class="help">Separate paragraphs with blank lines. Each paragraph becomes a unit readers can annotate.</div>
+        </div>
+      </div>
+
+      <!-- SHARED FIELDS -->
+      <div class="form-group">
+        <label>Year (optional)</label>
+        <input type="text" id="book-year" placeholder="e.g., 1925">
+      </div>
+      <div class="form-group">
+        <label>Cover Icon</label>
+        <div class="emoji-picker" id="emoji-picker">
+          <div class="emoji-option selected" onclick="selectEmoji(this, '📕')">📕</div>
+          <div class="emoji-option" onclick="selectEmoji(this, '📗')">📗</div>
+          <div class="emoji-option" onclick="selectEmoji(this, '📙')">📙</div>
+          <div class="emoji-option" onclick="selectEmoji(this, '📘')">📘</div>
+          <div class="emoji-option" onclick="selectEmoji(this, '📓')">📓</div>
+          <div class="emoji-option" onclick="selectEmoji(this, '📜')">📜</div>
+          <div class="emoji-option" onclick="selectEmoji(this, '✍️')">✍️</div>
+          <div class="emoji-option" onclick="selectEmoji(this, '🎭')">🎭</div>
+        </div>
+      </div>
+
+      <div class="modal-actions">
+        <button class="btn-cancel" onclick="closeAddBookModal()">Cancel</button>
+        <button class="btn-add" id="btn-add-book" onclick="addBook()">Add Book</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST -->
+  <div class="toast" id="toast"></div>
+</div>
+
+<script>
+// =============== DATA ===============
+const BOOKS = [
+  {
+    id: "pride", title: "Pride and Prejudice", author: "Jane Austen", year: 1813, cover: "📕",
+    chapters: [{
+      id: "ch1", title: "Chapter 1",
+      paragraphs: [
+        "It is a truth universally acknowledged, that a single man in possession of a good fortune, must be in want of a wife.",
+        "However little known the feelings or views of such a man may be on his first entering a neighbourhood, this truth is so well fixed in the minds of the surrounding families, that he is considered as the rightful property of some one or other of their daughters.",
+        "\"My dear Mr. Bennet,\" said his lady to him one day, \"have you heard that Netherfield Park is let at last?\"",
+        "Mr. Bennet replied that he had not.",
+        "\"But it is,\" returned she; \"for Mrs. Long has just been here, and she told me all about it.\"",
+        "Mr. Bennet made no answer.",
+        "\"Do you not want to know who has taken it?\" cried his wife impatiently.",
+        "\"You want to tell me, and I have no objection to hearing it.\"",
+        "This was invitation enough.",
+        "\"Why, my dear, you must know, Mrs. Long says that Netherfield is taken by a young man of large fortune from the north of England; that he came down on Monday in a chaise and four to see the place, and was so much delighted with it that he agreed with Mr. Morris immediately; that he is to take possession before Michaelmas, and some of his servants are to be in the house by the end of next week.\"",
+        "\"What is his name?\"",
+        "\"Bingley.\"",
+        "\"Is he married or single?\"",
+        "\"Oh! single, my dear, to be sure! A single man of large fortune; four or five thousand a year. What a fine thing for our girls!\"",
+        "\"How so? how can it affect them?\"",
+        "\"My dear Mr. Bennet,\" replied his wife, \"how can you be so tiresome! You must know that I am thinking of his marrying one of them.\"",
+        "\"Is that his design in settling here?\"",
+        "\"Design! nonsense, how can you talk so! But it is very likely that he may fall in love with one of them, and therefore you must visit him as soon as he comes.\""
+      ]
+    }]
+  },
+  {
+    id: "alice", title: "Alice's Adventures in Wonderland", author: "Lewis Carroll", year: 1865, cover: "📗",
+    chapters: [{
+      id: "ch1", title: "Chapter 1 — Down the Rabbit-Hole",
+      paragraphs: [
+        "Alice was beginning to get very tired of sitting by her sister on the bank, and of having nothing to do: once or twice she had peeped into the book her sister was reading, but it had no pictures or conversations in it, \"and what is the use of a book,\" thought Alice \"without pictures or conversations?\"",
+        "So she was considering in her own mind (as well as she could, for the hot day made her feel very sleepy and stupid), whether the pleasure of making a daisy-chain would be worth the trouble of getting up and picking the daisies, when suddenly a White Rabbit with pink eyes ran close by her.",
+        "There was nothing so very remarkable in that; nor did Alice think it so very much out of the way to hear the Rabbit say to itself, \"Oh dear! Oh dear! I shall be late!\" (when she thought it over afterwards, it occurred to her that she ought to have wondered at this, but at the time it all seemed quite natural); but when the Rabbit actually took a watch out of its waistcoat-pocket, and looked at it, and then hurried on, Alice started to her feet, for it flashed across her mind that she had never before seen a rabbit with either a waistcoat-pocket, or a watch to take out of it, and burning with curiosity, she ran across the field after it, and fortunately was just in time to see it pop down a large rabbit-hole under the hedge.",
+        "In another moment down went Alice after it, never once considering how in the world she was to get out again.",
+        "The rabbit-hole went straight on like a tunnel for some way, and then dipped suddenly down, so suddenly that Alice had not a moment to think about stopping herself before she found herself falling down a very deep well.",
+        "Either the well was very deep, or she fell very slowly, for she had plenty of time as she went down to look about her and to wonder what was going to happen next. First, she tried to look down and make out what she was coming to, but it was too dark to see anything; then she looked at the sides of the well, and noticed that they were filled with cupboards and book-shelves; here and there she saw maps and pictures hung upon pegs. She took down a jar from one of the shelves as she passed; it was labelled \"ORANGE MARMALADE\", but to her great disappointment it was empty: she did not like to drop the jar for fear of killing somebody underneath, so managed to put it into one of the cupboards as she fell past it.",
+        "\"Well!\" thought Alice to herself, \"after a fall like this, I shall think nothing of tumbling down stairs! How brave they'll all think me at home! Why, I wouldn't say anything about it, even if I fell off the top of the house!\" (Which was very likely true.)"
+      ]
+    }]
+  },
+  {
+    id: "frankenstein", title: "Frankenstein", author: "Mary Shelley", year: 1818, cover: "📙",
+    chapters: [{
+      id: "ch1", title: "Letter 1 — To Mrs. Saville, England",
+      paragraphs: [
+        "You will rejoice to hear that no disaster has accompanied the commencement of an enterprise which you have regarded with such evil forebodings. I arrived here yesterday, and my first task is to assure my dear sister of my welfare and increasing confidence in the success of my undertaking.",
+        "I am already far north of London, and as I walk in the streets of Petersburgh, I feel a cold northern breeze play upon my cheeks, which braces my nerves and fills me with delight. Do you understand this feeling?",
+        "This breeze, which has travelled from the regions towards which I am advancing, gives me a foretaste of those icy climes. Inspirited by this wind of promise, my daydreams become more fervent and vivid.",
+        "I try in vain to be persuaded that the pole is the seat of frost and desolation; it ever presents itself to my imagination as the region of beauty and delight. There, Margaret, the sun is for ever visible, its broad disk just skirting the horizon and diffusing a perpetual splendour.",
+        "There — for with your leave, my sister, I will put some trust in preceding navigators — there snow and frost are banished; and, sailing over a calm sea, we may be wafted to a land surpassing in wonders and in beauty every region hitherto discovered on the habitable globe.",
+        "What may not be expected in a country of eternal light? I may there discover the wondrous power which attracts the needle and may regulate a thousand celestial observations that require only this voyage to render their seeming eccentricities consistent for ever.",
+        "I shall satiate my ardent curiosity with the sight of a part of the world never before visited, and may tread a land never before imprinted by the foot of man. These are my enticements, and they are sufficient to conquer all fear of danger or death and to induce me to commence this laborious voyage with the joy a child feels when he embarks in a little boat, with his holiday mates, on an expedition of discovery up his native river."
+      ]
+    }]
+  }
+];
+
+const annotations = {
+  pride: { ch1: {
+    0: [
+      { id:"a1", user:"LitLover42", text:"One of the most iconic opening lines in English literature. The irony here is delicious — Austen is really saying society projects its desires onto wealthy men.", color:"#c97b3d", timestamp: Date.now()-86400000*3 },
+      { id:"a2", user:"BookwormEmma", text:"This sets up the entire social commentary of the novel in a single sentence. Brilliant.", color:"#7a9e7e", timestamp: Date.now()-86400000*2 }
+    ],
+    2: [
+      { id:"a3", user:"JaneAustenFan", text:"Mrs. Bennet wastes no time! Her character is established immediately through dialogue — gossipy, eager, and singularly focused on marriage prospects.", color:"#8b6f8e", timestamp: Date.now()-86400000 }
+    ],
+    15: [
+      { id:"a4", user:"ReadingNook", text:"\"How can you be so tiresome!\" — Mrs. Bennet's frustration reveals the power dynamic. She sees marriage as survival strategy, not romance.", color:"#c97b3d", timestamp: Date.now()-3600000*5 }
+    ]
+  }},
+  alice: { ch1: {
+    0: [
+      { id:"a5", user:"WonderReader", text:"\"What is the use of a book without pictures or conversations?\" — Carroll is being playfully meta here. This IS a book with conversations!", color:"#7a9e7e", timestamp: Date.now()-86400000*5 }
+    ],
+    2: [
+      { id:"a6", user:"CuriousCat", text:"The transition from mundane to magical is so seamless. A rabbit with a waistcoat-pocket! And Alice barely questions it at first — that dreamlike acceptance is perfect.", color:"#8b6f8e", timestamp: Date.now()-86400000*4 }
+    ],
+    5: [
+      { id:"a7", user:"LitLover42", text:"Cupboards and bookshelves in a well! Carroll fills the impossible with cozy domestic details. The marmalade jar is such a specific, grounding touch.", color:"#c97b3d", timestamp: Date.now()-86400000*2 }
+    ]
+  }},
+  frankenstein: { ch1: {
+    0: [
+      { id:"a8", user:"GothicReader", text:"The epistolary format immediately creates intimacy. We're reading someone's private letter — already voyeurs before the horror begins.", color:"#8b6f8e", timestamp: Date.now()-86400000*6 }
+    ],
+    3: [
+      { id:"a9", user:"BookwormEmma", text:"\"The pole is the seat of frost and desolation\" but Walton imagines beauty there. This optimistic self-deception mirrors Victor's later blindness about his creation.", color:"#7a9e7e", timestamp: Date.now()-86400000*3 }
+    ],
+    6: [
+      { id:"a10", user:"ReadingNook", text:"\"The joy a child feels\" — Shelley was only 18 when she wrote this. The childlike wonder Walton describes will be shattered by the story he's about to hear.", color:"#c97b3d", timestamp: Date.now()-86400000 }
+    ]
+  }}
+};
+
+// =============== STATE ===============
+let currentView = 'home';
+let currentBook = null;
+let currentChapter = null;
+let selectedParagraph = null;
+let username = '';
+
+// =============== HELPERS ===============
+const COLORS = ["#c97b3d","#7a9e7e","#8b6f8e","#6a8caf","#b85c5c"];
+function userColor(name) {
+  let h = 0;
+  for (let i = 0; i < name.length; i++) h = name.charCodeAt(i) + ((h << 5) - h);
+  return COLORS[Math.abs(h) % COLORS.length];
+}
+function userInitials(name) { return name.slice(0,2).toUpperCase(); }
+function timeAgo(ts) {
+  const diff = Date.now() - ts;
+  const mins = Math.floor(diff / 60000);
+  if (mins < 1) return "just now";
+  if (mins < 60) return mins + "m ago";
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return hrs + "h ago";
+  const days = Math.floor(hrs / 24);
+  return days === 1 ? "yesterday" : days + "d ago";
+}
+function escapeHtml(t) {
+  const d = document.createElement('div');
+  d.textContent = t;
+  return d.innerHTML;
+}
+function countAnnotations(bookId) {
+  const b = annotations[bookId];
+  if (!b) return 0;
+  let c = 0;
+  Object.values(b).forEach(ch => Object.values(ch).forEach(arr => c += arr.length));
+  return c;
+}
+function totalAnnotations() {
+  let c = 0;
+  Object.keys(annotations).forEach(id => c += countAnnotations(id));
+  return c;
+}
+function getAnns(pIdx) {
+  if (!currentBook || !currentChapter) return [];
+  const b = annotations[currentBook.id];
+  if (!b) return [];
+  const ch = b[currentChapter.id];
+  if (!ch) return [];
+  return ch[pIdx] || [];
+}
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2500);
+}
+
+// =============== RENDER ===============
+function renderHome() {
+  document.getElementById('home-view').classList.remove('hidden');
+  document.getElementById('reader-view').classList.add('hidden');
+  document.getElementById('breadcrumb').innerHTML = '';
+  const grid = document.getElementById('books-grid');
+  grid.innerHTML = BOOKS.map(book => {
+    const ac = countAnnotations(book.id);
+    return `<div class="book-card" onclick="openBook('${book.id}')">
+      <span class="cover">${book.cover}</span>
+      <h3>${escapeHtml(book.title)}</h3>
+      <div class="author">${escapeHtml(book.author)}</div>
+      <div class="meta">
+        <span>${book.year}</span>
+        <span class="dot">·</span>
+        <span class="annotation-count">✎ ${ac} annotation${ac!==1?'s':''}</span>
+      </div>
+    </div>`;
+  }).join('') + `
+    <div class="add-book-card" onclick="openAddBookModal()">
+      <div class="plus">+</div>
+      <div class="label">Add a Book</div>
+      <div class="sublabel">Paste in your own text to annotate</div>
+    </div>
+  `;
+}
+
+function renderAnnotationPanel(anns, isInline) {
+  let html = `<div class="sidebar-title"><span class="icon">✎</span> Annotations</div>`;
+  if (anns.length > 0) {
+    html += anns.map(a => `
+      <div class="annotation-card">
+        <div class="ann-header">
+          <div class="ann-avatar" style="background:${a.color}">${userInitials(a.user)}</div>
+          <span class="ann-user">${escapeHtml(a.user)}</span>
+          <span class="ann-time">${timeAgo(a.timestamp)}</span>
+        </div>
+        <div class="ann-text">${escapeHtml(a.text)}</div>
+      </div>
+    `).join('');
+  } else {
+    html += `<div style="text-align:center;padding:0.75rem 0;color:var(--ink-muted);font-style:italic;font-size:0.88rem;">No annotations yet. Be the first!</div>`;
+  }
+  const stopProp = isInline ? 'onclick="event.stopPropagation()"' : '';
+  html += `
+    <div class="add-annotation">
+      <label>Add your annotation</label>
+      <div class="username-row">
+        <input class="ann-input" id="${isInline?'inline':'sidebar'}-username" placeholder="Your name" value="${escapeHtml(username)}" oninput="username=this.value" ${stopProp} maxlength="20">
+      </div>
+      <textarea class="ann-textarea" id="${isInline?'inline':'sidebar'}-note" placeholder="Share your thoughts on this passage..." ${stopProp} maxlength="500"></textarea>
+      <button class="ann-submit" onclick="event.stopPropagation();submitAnnotation('${isInline?'inline':'sidebar'}')">Share Annotation</button>
+    </div>
+  `;
+  return html;
+}
+
+function renderReader() {
+  document.getElementById('home-view').classList.add('hidden');
+  document.getElementById('reader-view').classList.remove('hidden');
+
+  // breadcrumb
+  document.getElementById('breadcrumb').innerHTML = `
+    <a onclick="goHome()">Library</a>
+    <span class="sep">›</span>
+    <span class="current">${escapeHtml(currentBook.title)}</span>
+  `;
+
+  // main text
+  const main = document.getElementById('reader-main');
+  let html = `
+    <div class="chapter-title">${escapeHtml(currentChapter.title)}</div>
+    <div class="book-title-sub">${escapeHtml(currentBook.title)} — ${escapeHtml(currentBook.author)}</div>
+  `;
+
+  // Chapter navigation (show if more than 1 chapter)
+  if (currentBook.chapters.length > 1) {
+    html += '<div class="chapter-nav">';
+    currentBook.chapters.forEach((ch, i) => {
+      const isActive = ch.id === currentChapter.id;
+      html += `<button class="chapter-nav-btn${isActive ? ' active' : ''}" onclick="switchChapter(${i})">${escapeHtml(ch.title)}</button>`;
+    });
+    html += '</div>';
+  }
+
+  html += `<div class="instruction"><strong>Tap any paragraph</strong> to view or add annotations. Highlighted paragraphs already have reader notes.</div>`;
+  currentChapter.paragraphs.forEach((text, idx) => {
+    const anns = getAnns(idx);
+    const hasAnns = anns.length > 0;
+    const isSel = selectedParagraph === idx;
+    let cls = 'paragraph';
+    if (hasAnns) cls += ' has-annotations';
+    if (isSel) cls += ' selected';
+    html += `<div class="${cls}" onclick="selectParagraph(${idx})">
+      ${escapeHtml(text)}
+      ${hasAnns ? `<span class="ann-indicator">${anns.length} note${anns.length>1?'s':''}</span>` : ''}
+    </div>`;
+    // inline annotation panel (visible on mobile/tablet)
+    if (isSel) {
+      html += `<div class="inline-annotations">${renderAnnotationPanel(anns, true)}</div>`;
+    }
+  });
+  main.innerHTML = html;
+
+  // sidebar (desktop)
+  const sidebar = document.getElementById('sidebar-panel');
+  if (selectedParagraph !== null) {
+    sidebar.innerHTML = renderAnnotationPanel(getAnns(selectedParagraph), false);
+  } else {
+    sidebar.innerHTML = `<div class="empty-sidebar"><span class="icon">📝</span>Select a paragraph to view annotations or leave your own thoughts in the margins.</div>`;
+  }
+  document.getElementById('stats-bar').innerHTML = `
+    <div class="stat">📖 <strong>${totalAnnotations()}</strong> total notes</div>
+    <div class="stat">👥 <strong>5</strong> readers</div>
+  `;
+}
+
+// =============== ACTIONS ===============
+function goHome() {
+  currentView = 'home';
+  currentBook = null;
+  currentChapter = null;
+  selectedParagraph = null;
+  renderHome();
+}
+
+function openBook(bookId) {
+  currentBook = BOOKS.find(b => b.id === bookId);
+  currentChapter = currentBook.chapters[0];
+  selectedParagraph = null;
+  currentView = 'reader';
+  renderReader();
+  window.scrollTo(0, 0);
+}
+
+function selectParagraph(idx) {
+  selectedParagraph = selectedParagraph === idx ? null : idx;
+  renderReader();
+}
+
+function switchChapter(idx) {
+  currentChapter = currentBook.chapters[idx];
+  selectedParagraph = null;
+  renderReader();
+  window.scrollTo(0, 0);
+}
+
+function submitAnnotation(source) {
+  const noteEl = document.getElementById(source + '-note');
+  const note = noteEl ? noteEl.value.trim() : '';
+  if (!note || !username.trim() || selectedParagraph === null) return;
+
+  const bookId = currentBook.id;
+  const chId = currentChapter.id;
+  if (!annotations[bookId]) annotations[bookId] = {};
+  if (!annotations[bookId][chId]) annotations[bookId][chId] = {};
+  if (!annotations[bookId][chId][selectedParagraph]) annotations[bookId][chId][selectedParagraph] = [];
+
+  annotations[bookId][chId][selectedParagraph].push({
+    id: 'a' + Date.now(),
+    user: username.trim(),
+    text: note,
+    color: userColor(username.trim()),
+    timestamp: Date.now()
+  });
+
+  showToast('Annotation shared! ✨');
+  renderReader();
+}
+
+// =============== ADD BOOK ===============
+let selectedCover = '📕';
+let activeTab = 'upload';
+let uploadedChapters = []; // parsed chapters from file
+let selectedChapterIdx = 0;
+
+function openAddBookModal() {
+  document.getElementById('modal-overlay').classList.remove('hidden');
+  selectedCover = '📕';
+  activeTab = 'upload';
+  uploadedChapters = [];
+  selectedChapterIdx = 0;
+  document.getElementById('upload-book-title').value = '';
+  document.getElementById('upload-book-author').value = '';
+  document.getElementById('book-title').value = '';
+  document.getElementById('book-author').value = '';
+  document.getElementById('book-year').value = '';
+  document.getElementById('book-chapter').value = '';
+  document.getElementById('book-text').value = '';
+  document.getElementById('file-input').value = '';
+  document.getElementById('upload-zone').classList.remove('hidden');
+  document.getElementById('upload-success').classList.add('hidden');
+  document.getElementById('chapter-select-group').classList.add('hidden');
+  document.getElementById('loading-spinner').classList.add('hidden');
+  document.querySelectorAll('.emoji-option').forEach(el => el.classList.remove('selected'));
+  document.querySelector('.emoji-option').classList.add('selected');
+  switchTab('upload');
+}
+
+function closeAddBookModal(e) {
+  if (e && e.target !== document.getElementById('modal-overlay')) return;
+  document.getElementById('modal-overlay').classList.add('hidden');
+}
+
+function switchTab(tab) {
+  activeTab = tab;
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+  if (tab === 'upload') {
+    document.querySelectorAll('.tab-btn')[0].classList.add('active');
+    document.getElementById('tab-upload').classList.add('active');
+  } else {
+    document.querySelectorAll('.tab-btn')[1].classList.add('active');
+    document.getElementById('tab-paste').classList.add('active');
+  }
+}
+
+function selectEmoji(el, emoji) {
+  document.querySelectorAll('.emoji-option').forEach(e => e.classList.remove('selected'));
+  el.classList.add('selected');
+  selectedCover = emoji;
+}
+
+function clearUpload() {
+  document.getElementById('file-input').value = '';
+  document.getElementById('upload-zone').classList.remove('hidden');
+  document.getElementById('upload-success').classList.add('hidden');
+  document.getElementById('chapter-select-group').classList.add('hidden');
+  document.getElementById('upload-book-title').value = '';
+  document.getElementById('upload-book-author').value = '';
+  uploadedChapters = [];
+}
+
+// =============== FILE PARSING ===============
+
+function handleFileUpload(input) {
+  const file = input.files[0];
+  if (!file) return;
+
+  const ext = file.name.split('.').pop().toLowerCase();
+  document.getElementById('loading-spinner').classList.remove('hidden');
+  document.getElementById('upload-zone').classList.add('hidden');
+
+  if (ext === 'epub') {
+    parseEpub(file);
+  } else if (ext === 'txt') {
+    parseTxt(file);
+  } else if (ext === 'html' || ext === 'htm') {
+    parseHtml(file);
+  } else {
+    showToast('Unsupported file type. Please use .epub, .txt, or .html');
+    document.getElementById('loading-spinner').classList.add('hidden');
+    document.getElementById('upload-zone').classList.remove('hidden');
+  }
+}
+
+function showUploadSuccess(filename) {
+  document.getElementById('loading-spinner').classList.add('hidden');
+  document.getElementById('upload-success').classList.remove('hidden');
+  document.getElementById('upload-filename').textContent = filename;
+}
+
+function parseTxt(file) {
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    const text = e.target.result;
+    const paragraphs = text.split(/\n\s*\n/).map(p => p.trim().replace(/\n/g, ' ')).filter(p => p.length > 0);
+    const title = file.name.replace(/\.txt$/i, '');
+    uploadedChapters = [{ title: 'Full Text', paragraphs }];
+    document.getElementById('upload-book-title').value = title;
+    showUploadSuccess(file.name);
+  };
+  reader.readAsText(file);
+}
+
+function parseHtml(file) {
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    const parser = new DOMParser();
+    const doc = parser.parseFromString(e.target.result, 'text/html');
+    const title = doc.querySelector('title') ? doc.querySelector('title').textContent.trim() : file.name.replace(/\.html?$/i, '');
+    // Extract paragraphs from <p> tags, or fall back to text content
+    let paragraphs = [];
+    const pTags = doc.querySelectorAll('p');
+    if (pTags.length > 2) {
+      pTags.forEach(p => {
+        const t = p.textContent.trim();
+        if (t.length > 0) paragraphs.push(t);
+      });
+    } else {
+      const text = doc.body ? doc.body.textContent : e.target.result;
+      paragraphs = text.split(/\n\s*\n/).map(p => p.trim().replace(/\n/g, ' ')).filter(p => p.length > 0);
+    }
+    uploadedChapters = [{ title: 'Full Text', paragraphs }];
+    document.getElementById('upload-book-title').value = title;
+    showUploadSuccess(file.name);
+  };
+  reader.readAsText(file);
+}
+
+async function parseEpub(file) {
+  try {
+    const zip = await JSZip.loadAsync(file);
+
+    // 1. Find container.xml to locate the OPF
+    const containerXml = await zip.file('META-INF/container.xml')?.async('text');
+    if (!containerXml) { fallbackEpub(zip, file); return; }
+    const containerDoc = new DOMParser().parseFromString(containerXml, 'application/xml');
+    const opfPath = containerDoc.querySelector('rootfile')?.getAttribute('full-path');
+    if (!opfPath) { fallbackEpub(zip, file); return; }
+
+    // 2. Parse OPF for metadata and spine
+    const opfText = await zip.file(opfPath)?.async('text');
+    if (!opfText) { fallbackEpub(zip, file); return; }
+    const opfDoc = new DOMParser().parseFromString(opfText, 'application/xml');
+    const opfDir = opfPath.includes('/') ? opfPath.substring(0, opfPath.lastIndexOf('/') + 1) : '';
+
+    // Metadata
+    const titleEl = opfDoc.querySelector('metadata title, dc\\:title');
+    const authorEl = opfDoc.querySelector('metadata creator, dc\\:creator');
+    if (titleEl) document.getElementById('upload-book-title').value = titleEl.textContent.trim();
+    if (authorEl) document.getElementById('upload-book-author').value = authorEl.textContent.trim();
+
+    // 3. Get spine order
+    const manifest = {};
+    opfDoc.querySelectorAll('manifest item').forEach(item => {
+      manifest[item.getAttribute('id')] = item.getAttribute('href');
+    });
+    const spineItems = [];
+    opfDoc.querySelectorAll('spine itemref').forEach(ref => {
+      const idref = ref.getAttribute('idref');
+      if (manifest[idref]) spineItems.push(manifest[idref]);
+    });
+
+    // 4. Parse each spine item (HTML chapters)
+    uploadedChapters = [];
+    for (let i = 0; i < spineItems.length; i++) {
+      const href = opfDir + spineItems[i];
+      const chapterFile = zip.file(href);
+      if (!chapterFile) continue;
+      const chHtml = await chapterFile.async('text');
+      const chDoc = new DOMParser().parseFromString(chHtml, 'text/html');
+
+      // Try to find a chapter heading
+      let chTitle = '';
+      const headings = chDoc.querySelectorAll('h1, h2, h3');
+      if (headings.length > 0) chTitle = headings[0].textContent.trim();
+      if (!chTitle) chTitle = 'Section ' + (i + 1);
+
+      // Extract paragraphs
+      const paragraphs = [];
+      const pTags = chDoc.querySelectorAll('p');
+      if (pTags.length > 0) {
+        pTags.forEach(p => {
+          const t = p.textContent.trim();
+          if (t.length > 5) paragraphs.push(t);
+        });
+      } else {
+        const bodyText = chDoc.body ? chDoc.body.textContent.trim() : '';
+        if (bodyText.length > 10) {
+          bodyText.split(/\n\s*\n/).forEach(p => {
+            const t = p.trim().replace(/\n/g, ' ');
+            if (t.length > 5) paragraphs.push(t);
+          });
+        }
+      }
+
+      if (paragraphs.length > 0) {
+        uploadedChapters.push({ title: chTitle, paragraphs });
+      }
+    }
+
+    if (uploadedChapters.length === 0) {
+      fallbackEpub(zip, file);
+      return;
+    }
+
+    // Show chapter selector if multiple chapters
+    if (uploadedChapters.length > 1) {
+      const select = document.getElementById('chapter-select');
+      select.innerHTML = '<option value="all">All chapters (' + uploadedChapters.length + ')</option>' +
+        uploadedChapters.map((ch, i) =>
+          '<option value="' + i + '">' + escapeHtml(ch.title) + ' (' + ch.paragraphs.length + ' paragraphs)</option>'
+        ).join('');
+      document.getElementById('chapter-select-group').classList.remove('hidden');
+    }
+
+    showUploadSuccess(file.name);
+    showToast('ePub parsed — ' + uploadedChapters.length + ' chapter' + (uploadedChapters.length !== 1 ? 's' : '') + ' found');
+  } catch (err) {
+    console.error('ePub parse error:', err);
+    showToast('Error reading ePub. Try a different file.');
+    document.getElementById('loading-spinner').classList.add('hidden');
+    document.getElementById('upload-zone').classList.remove('hidden');
+  }
+}
+
+async function fallbackEpub(zip, file) {
+  // Fallback: find any HTML files and extract text
+  uploadedChapters = [];
+  const htmlFiles = Object.keys(zip.files).filter(f => /\.(x?html?)$/i.test(f) && !f.includes('META-INF'));
+  htmlFiles.sort();
+  for (const f of htmlFiles) {
+    const content = await zip.file(f)?.async('text');
+    if (!content) continue;
+    const doc = new DOMParser().parseFromString(content, 'text/html');
+    const paragraphs = [];
+    doc.querySelectorAll('p').forEach(p => {
+      const t = p.textContent.trim();
+      if (t.length > 5) paragraphs.push(t);
+    });
+    if (paragraphs.length > 0) {
+      const heading = doc.querySelector('h1, h2, h3');
+      const title = heading ? heading.textContent.trim() : f.split('/').pop().replace(/\.\w+$/, '');
+      uploadedChapters.push({ title, paragraphs });
+    }
+  }
+  if (uploadedChapters.length > 0) {
+    document.getElementById('upload-book-title').value = file.name.replace(/\.epub$/i, '');
+    if (uploadedChapters.length > 1) {
+      const select = document.getElementById('chapter-select');
+      select.innerHTML = '<option value="all">All chapters (' + uploadedChapters.length + ')</option>' +
+        uploadedChapters.map((ch, i) =>
+          '<option value="' + i + '">' + escapeHtml(ch.title) + '</option>'
+        ).join('');
+      document.getElementById('chapter-select-group').classList.remove('hidden');
+    }
+    showUploadSuccess(file.name);
+  } else {
+    showToast('Could not extract text from this ePub');
+    document.getElementById('loading-spinner').classList.add('hidden');
+    document.getElementById('upload-zone').classList.remove('hidden');
+  }
+}
+
+function selectUploadedChapter() {
+  selectedChapterIdx = document.getElementById('chapter-select').value;
+}
+
+// =============== ADD BOOK (unified) ===============
+function addBook() {
+  let title, author, chapters;
+  const year = document.getElementById('book-year').value.trim();
+
+  if (activeTab === 'upload') {
+    title = document.getElementById('upload-book-title').value.trim();
+    author = document.getElementById('upload-book-author').value.trim();
+    if (!title) { showToast('Please enter a title'); return; }
+    if (!author) { showToast('Please enter an author'); return; }
+    if (uploadedChapters.length === 0) { showToast('Please upload a file first'); return; }
+
+    const sel = document.getElementById('chapter-select')?.value;
+    if (sel === 'all' || uploadedChapters.length === 1) {
+      chapters = uploadedChapters.map((ch, i) => ({
+        id: 'ch' + (i + 1),
+        title: ch.title,
+        paragraphs: ch.paragraphs
+      }));
+    } else {
+      const idx = parseInt(sel) || 0;
+      const ch = uploadedChapters[idx];
+      chapters = [{ id: 'ch1', title: ch.title, paragraphs: ch.paragraphs }];
+    }
+  } else {
+    // Paste tab
+    title = document.getElementById('book-title').value.trim();
+    author = document.getElementById('book-author').value.trim();
+    const chapterTitle = document.getElementById('book-chapter').value.trim() || 'Chapter 1';
+    const rawText = document.getElementById('book-text').value.trim();
+
+    if (!title) { showToast('Please enter a title'); return; }
+    if (!author) { showToast('Please enter an author'); return; }
+    if (!rawText) { showToast('Please paste some text'); return; }
+
+    const paragraphs = rawText
+      .split(/\n\s*\n/)
+      .map(p => p.trim().replace(/\n/g, ' '))
+      .filter(p => p.length > 0);
+
+    if (paragraphs.length === 0) { showToast('No paragraphs found in text'); return; }
+    chapters = [{ id: 'ch1', title: chapterTitle, paragraphs }];
+  }
+
+  const bookId = 'book_' + Date.now();
+  const newBook = {
+    id: bookId,
+    title: title,
+    author: author,
+    year: year ? (parseInt(year) || year) : '',
+    cover: selectedCover,
+    chapters: chapters
+  };
+
+  BOOKS.push(newBook);
+  annotations[bookId] = {};
+
+  document.getElementById('modal-overlay').classList.add('hidden');
+  showToast('"' + title + '" added to your library! 📚');
+  renderHome();
+}
+
+// Drag and drop support
+document.addEventListener('DOMContentLoaded', function() {
+  const zone = document.getElementById('upload-zone');
+  if (!zone) return;
+  zone.addEventListener('dragover', function(e) {
+    e.preventDefault();
+    zone.classList.add('dragover');
+  });
+  zone.addEventListener('dragleave', function() {
+    zone.classList.remove('dragover');
+  });
+  zone.addEventListener('drop', function(e) {
+    e.preventDefault();
+    zone.classList.remove('dragover');
+    const file = e.dataTransfer.files[0];
+    if (file) {
+      document.getElementById('file-input').files = e.dataTransfer.files;
+      handleFileUpload(document.getElementById('file-input'));
+    }
+  });
+});
+
+// =============== INIT ===============
+renderHome();
+</script>
+</body>
+</html>
